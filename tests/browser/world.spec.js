@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test';
+const start=async page=>{await page.goto('/?lang=es&date=2026-12-13');await page.waitForFunction(()=>window.vajrakulaState?.webgl);await page.locator('#enter').click();};
+test('walk, stop at central plinth, turn, enter a date and read it',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await start(page);
+ const initial=await page.evaluate(()=>window.vajrakulaState.position.z);await page.keyboard.down('KeyW');await page.waitForTimeout(1600);await page.keyboard.up('KeyW');
+ await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.z)).toBeLessThan(initial-1);
+ await page.keyboard.down('KeyW');await page.waitForTimeout(3500);await page.keyboard.up('KeyW');expect((await page.evaluate(()=>window.vajrakulaState.position.z))).toBeGreaterThan(4.2);
+ await page.keyboard.down('KeyQ');await page.waitForTimeout(300);await page.keyboard.up('KeyQ');expect((await page.evaluate(()=>window.vajrakulaState.position.yaw))).toBeGreaterThan(0);
+ await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-13"]').click();await expect(page.locator('#readPrompt')).toBeVisible();await page.keyboard.press('KeyE');await expect(page.locator('#readingDialog')).toBeVisible();await expect(page.locator('#elementReading')).toContainText('No se han inferido');expect(errors).toEqual([]);
+});
+test('all months and all six languages, sharing and persistence',async({page})=>{
+ await start(page);await page.locator('#mapButton').click();
+ let count=0;for(let m=0;m<12;m++){await page.locator('#monthChoices button').nth(m).click();count+=await page.locator('#days button').count();}expect(count).toBe(365);
+ await page.locator('#monthChoices button').nth(1).click();await page.locator('[data-date="2026-02-28"]').click();await page.locator('#nextDay').click();await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.date)).toBe('2026-03-01');
+ for(const lang of ['en','pt','fr','es','hi','zh']){await page.selectOption('#language',lang);await expect(page.locator('html')).toHaveAttribute('lang',lang);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+ await expect(page).toHaveURL(/lang=zh/);await expect(page).toHaveURL(/date=2026-03-01/);await page.reload();await expect(page.locator('html')).toHaveAttribute('lang','zh');await expect.poll(()=>page.evaluate(()=>window.vajrakulaState?.date)).toBe('2026-03-01');
+});
+test('touch movement, look, responsive dialogs and no horizontal overflow',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();await start(page);await expect(page.locator('#touchControls')).toBeVisible();
+ const initial=await page.evaluate(()=>window.vajrakulaState.position.z);const up=page.locator('[data-move=forward]');await up.dispatchEvent('pointerdown',{pointerId:1,pointerType:'touch',bubbles:true});await page.waitForTimeout(500);await up.dispatchEvent('pointerup',{pointerId:1,pointerType:'touch',bubbles:true});await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.z)).toBeLessThan(initial);
+ await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-20"]').click();await page.locator('#touchRead').click();await expect(page.locator('#readingDialog')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await context.close();
+});
+test('WebGL failure preserves accessible date navigation',async({browser})=>{
+ const context=await browser.newContext();await context.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return String(type).startsWith('webgl')?null:original.call(this,type,...args);};});const page=await context.newPage();await page.goto('/?lang=en');await expect(page.locator('#errorBanner')).toBeVisible();await page.locator('#mapButton').click();await page.locator('#days button').first().click();await expect(page.locator('#readingDialog')).toBeVisible();await context.close();
+});
