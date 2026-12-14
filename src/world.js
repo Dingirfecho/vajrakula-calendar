@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {paintMoon} from './sky.js';
 import {roomLayout,roomEntrance,insideRoom,canOccupy,YEAR} from './model.js';
 const ELEMENT_COLOR={earth:0xffff55,water:0x55ffff,fire:0xff5555,wind:0x55ff55};
 const GLYPH={earth:'□',water:'≋',fire:'△',wind:'◇'};
@@ -81,9 +82,18 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
   }
   this.applyReadings();this.onRoom(null);this.center();
  }
+ setSky(sky){
+  if(this.skyGroup){this.scene.remove(this.skyGroup);this.skyGroup.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}});}
+  const group=this.skyGroup=new THREE.Group();this.scene.add(group);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;paintMoon(canvas,sky.moon.phase);
+  const tex=new THREE.CanvasTexture(canvas);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;
+  const moon=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,fog:false}));moon.position.set(0,14,0);moon.scale.set(5,5,1);group.add(moon);
+  // Reference stars at true horizontal positions. Below-horizon points remain in the chart.
+  for(const star of sky.stars){if(star.altitude<0)continue;const a=star.azimuth*Math.PI/180,h=star.altitude*Math.PI/180,r=100;const marker=new THREE.Mesh(new THREE.OctahedronGeometry(.65),new THREE.MeshBasicMaterial({color:0xffff55,fog:false}));marker.position.set(r*Math.cos(h)*Math.sin(a),1.75+r*Math.sin(h),-r*Math.cos(h)*Math.cos(a));group.add(marker);}
+ }
  setReadings(readings){this.readings=readings;this.applyReadings();}
  applyReadings(){for(const item of this.roomMarkers||[]){const row=this.readings.get(item.date);if(!row)continue;item.crystal.material=this.material(ELEMENT_COLOR[row.elements[0]]);item.markers.forEach((old,i)=>{const texture=old.material.map;const ctx=texture.image.getContext('2d');ctx.fillStyle='#0000aa';ctx.fillRect(0,0,256,64);ctx.strokeStyle='#'+ELEMENT_COLOR[row.elements[i]].toString(16).padStart(6,'0');ctx.lineWidth=4;ctx.strokeRect(2,2,252,60);ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 48px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(GLYPH[row.elements[i]],128,34);texture.needsUpdate=true;});}}
- center(){this.camera.position.set(0,1.75,19);this.yaw=0;this.pitch=.03;this.currentRoom=null;this.onRoom(null);}
+ center(){this.camera.position.set(0,1.75,19);this.yaw=0;this.pitch=.2;this.currentRoom=null;this.onRoom(null);}
  teleport(date){const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4));if(this.month!==month||this.year!==year)this.build(month,year);const room=this.rooms.find(r=>r.date===date);if(!room)return;const p=roomEntrance(room,1.6);this.camera.position.set(p.x,1.75,p.z);this.yaw=p.yaw;this.pitch=0;this.currentRoom=room;this.onRoom(room);}
  pause(){this.active=false;this.keys.clear();this.touch={forward:0,strafe:0};if(document.pointerLockElement===this.canvas)document.exitPointerLock();}
  play(){this.active=true;this.canvas.focus({preventScroll:true});}

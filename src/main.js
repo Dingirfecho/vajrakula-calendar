@@ -1,9 +1,12 @@
 import './style.css';
+import {skyForDate,paintMoon} from './sky.js';
+import {skyMessages} from './sky-i18n.js';
+import {Drone} from './music.js';
 import {MandalaWorld} from './world.js';
 import {YEAR,YEARS,monthDays,validDate,adjacentDate,roomLayout,validateReadings,ELEMENTS} from './model.js';
 import {messages,locales,elementNames} from './i18n.js';
 import {readingMessages,observanceNames,yearNames,eclipseNames,ELEMENT_COLORS,ELEMENT_GLYPHS} from './readings-i18n.js';
-for(const l of Object.keys(messages))Object.assign(messages[l],readingMessages[l]);
+for(const l of Object.keys(messages))Object.assign(messages[l],readingMessages[l],skyMessages[l]);
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const storage={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
@@ -11,6 +14,8 @@ let lang=[params.get('lang'),storage.get('vajrakula-language'),navigator.languag
 const localToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 let selected=validDate(params.get('date'))?params.get('date'):'2027-01-01';
 let year=Number(selected.slice(0,4)),month=Number(selected.slice(5,7))-1,atlasYear=year,atlasMonth=month;
+const drone=new Drone();
+let skyCache;
 let entered=false,world,room=null,readings=new Map(),position={x:0,z:19,yaw:0},loadFailed=false;
 let saved=[];try{saved=JSON.parse(storage.get('vajrakula-visited')||'[]');}catch{}
 const visited=new Set(Array.isArray(saved)?saved.filter(validDate):[]);
@@ -23,6 +28,7 @@ function syncURL(){const url=new URL(location.href);url.searchParams.set('lang',
 function markVisited(date){visited.add(date);storage.set('vajrakula-visited',JSON.stringify([...visited]));$('visitedCount').textContent=`${visited.size} / 730 ${t().visited}`;}
 function onRoom(value){room=value;$('readPrompt').hidden=!room||!entered;if(room){selected=room.date;markVisited(selected);syncURL();}$('roomNumber').textContent=room?String(room.day).padStart(2,'0'):'';renderHUD();}
 function renderHUD(){
+ renderSky();
  $('currentDate').textContent=fmt(selected);$('placeName').textContent=room?`${t().room} ${String(room.day).padStart(2,'0')}`:`${t().hall} · ${monthName(month)}`;
  $('miniMapLabel').textContent=`${monthName(month)} · ${year}`;$('visitedCount').textContent=`${visited.size} / 730 ${t().visited}`;
  $('previousDay').disabled=selected==='2026-01-01';$('nextDay').disabled=selected==='2027-12-31';
@@ -33,6 +39,7 @@ function renderLanguage(){
  document.documentElement.lang=lang;$('language').value=lang;
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t()[el.dataset.i18n]);
  document.querySelectorAll('[data-close]').forEach(el=>el.ariaLabel=t().close);
+ $('musicButton').textContent=drone.playing?t().mute:t().music;
  $('world').ariaLabel=`Vajrakula · ${t().title}`;renderHUD();renderAtlas();renderReading();syncURL();
 }
 function drawMap(canvas,viewYear,viewMonth,player=false){
@@ -84,6 +91,25 @@ function renderReading(){
  $('readingSourceLink').href=data?.source.url||`https://zangli.org/en/${year}/`;$('readingSourceLink').textContent='Zangli · CC BY 4.0 ↗';
  $('elementSourceLink').href=data?.elementSource.url||'https://tibastro.be';$('elementSourceLink').textContent=t().elementSource+' · Tibastro ↗';
 }
+function renderSky(){
+ if(!skyCache||skyCache.date!==selected){skyCache=skyForDate(selected);world?.setSky(skyCache);}
+ const sky=skyCache,m=sky.moon,deg=n=>`${n.toFixed(1)}°`;
+ $('skyDate').textContent=fmt(selected);paintMoon($('moonDisc'),m.phase);
+ $('moonStats').textContent=`${t().illumination}: ${(m.fraction*100).toFixed(1)}% · ${t().altitude}: ${deg(m.altitude)} · ${t().azimuth}: ${deg(m.azimuth)} · ${m.altitude>=0?t().above:t().below}`;
+ const data=readings.get(selected);$('skyElements').textContent=data?data.elements.map((e,i)=>`${i?t().mansionElement:t().weekdayElement}: ${ELEMENT_GLYPHS[e]} ${elementName(e)}`).join(' · '):t().pending;
+ $('skyMansion').textContent=data?`${t().mansion}: ${data.mansion}`:'';
+ const c=$('skyChart'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ c.ariaLabel=`${t().sky}: ${fmt(selected)} · Bodhgaya 00:00 IST. ${t().altitude} −90° / +90°, ${t().azimuth} 0° / 360°`;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.fillStyle='#000055';ctx.fillRect(0,h/2,w,h/2);ctx.font='12px monospace';
+ for(let i=0;i<=4;i++){const x=i*w/4;ctx.strokeStyle='#555';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.fillStyle='#aaa';ctx.fillText(['N 0°','E 90°','S 180°','W 270°',''][i],x+3,14);}
+ ctx.strokeStyle='#55ffff';ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();ctx.fillStyle='#55ffff';ctx.fillText('0°',3,h/2-4);
+ for(const star of sky.stars){const x=star.azimuth/360*w,y=(90-star.altitude)/180*h;ctx.fillStyle=star.altitude>=0?'#ffff55':'#aaa';ctx.fillRect(x-2,y-2,4,4);ctx.fillText(star.number,Math.min(w-18,x+5),Math.max(26,y-4));}
+ const x=m.azimuth/360*w,y=(90-m.altitude)/180*h;ctx.drawImage($('moonDisc'),x-9,y-9,18,18);ctx.strokeStyle='#ff55ff';ctx.strokeRect(x-10,y-10,20,20);
+ $('starList').replaceChildren();for(const star of sky.stars){const row=document.createElement('div');row.className='starRow';const name=document.createElement('strong');name.textContent=`${star.number}. ${star.name}`;const info=document.createElement('span');info.textContent=`${star.wylie} · ${star.star} (${star.designation.trim()})`;const coordinates=document.createElement('small');coordinates.textContent=`${t().altitude} ${deg(star.altitude)} · ${t().azimuth} ${deg(star.azimuth)} · ${star.altitude>=0?t().above:t().below}`;row.append(name,info,coordinates);$('starList').append(row);}
+}
+$('skyButton').onclick=()=>{renderSky();openDialog('skyDialog');};
+$('musicButton').onclick=async()=>{try{await drone.toggle();$('musicButton').textContent=drone.playing?t().mute:t().music;$('musicButton').setAttribute('aria-pressed',String(drone.playing));$('audioStatus').textContent='';}catch{$('audioStatus').textContent=t().audioError;openDialog('helpDialog');}};
+$('musicVolume').oninput=e=>drone.setVolume(Number(e.target.value)/100);
 function openDialog(id){world?.pause();if(!$(id).open)$(id).showModal();}
 function resume(){if(entered&&!document.querySelector('dialog[open]'))world?.play();}
 function start(){entered=true;$('welcome').hidden=true;for(const id of ['dateHud','navigation','bottomHint','crosshair','touchControls'])$(id).hidden=false;$('readPrompt').hidden=!room;world?.play();}
@@ -107,7 +133,7 @@ const heldMoves=new Set();const updateTouch=()=>{if(world)world.touch={forward:(
 for(const b of document.querySelectorAll('[data-move]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);heldMoves.add(b.dataset.move);updateTouch();});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{heldMoves.delete(b.dataset.move);updateTouch();});}
 function webglError(){$('errorBanner').textContent=t().unsupported;$('errorBanner').hidden=false;}
 renderLanguage();
-try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError});world.build(month,year);}catch(error){console.error('WebGL initialization failed',error);webglError();}
+try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError});world.build(month,year);world.setSky(skyCache);}catch(error){console.error('WebGL initialization failed',error);webglError();}
 Promise.all(YEARS.map(async y=>{const r=await fetch(`${import.meta.env.BASE_URL}data/calendar-${y}.json`);if(!r.ok)throw new Error('Dataset unavailable');return validateReadings(await r.json());})).then(maps=>{
  readings=new Map(maps.flatMap(m=>[...m]));world?.setReadings(readings);renderHUD();renderAtlas();renderReading();
 }).catch(error=>{loadFailed=true;renderHUD();console.warn('Daily data unavailable:',error.message);});

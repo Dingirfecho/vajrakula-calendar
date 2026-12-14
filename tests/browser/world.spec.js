@@ -31,3 +31,11 @@ test('2027 daily readings expose source attribution, leap-month conventions and 
  await expect(page.locator('#readingSourceLink')).toHaveAttribute('href','https://zangli.org/en/date/2027-04-07');await expect(page.locator('#elementSourceLink')).toHaveAttribute('href',/tibastro/);
  await page.keyboard.press('Escape');await page.locator('#mapButton').click();await page.locator('#dateInput').fill('2027-06-13');await page.locator('#travelForm button').click();await page.keyboard.press('KeyE');await expect(page.locator('#observanceReading')).toContainText('Guru Rinpoche');await expect(page.locator('#observanceReading')).toContainText('Adelantado');
 });
+
+test('midnight sky has 28 stars, updates by date, and music is opt-in',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await start(page);
+ await expect(page.locator('#mapButton')).toHaveText('Calendario');await expect(page.locator('#musicButton')).toHaveAttribute('aria-pressed','false');
+ await page.locator('#musicButton').click();await expect(page.locator('#musicButton')).toHaveAttribute('aria-pressed','true');await page.locator('#musicButton').click();await expect(page.locator('#musicButton')).toHaveAttribute('aria-pressed','false');
+ await page.locator('#skyButton').click();await expect(page.locator('#starList .starRow')).toHaveCount(28);const before=await page.locator('#moonStats').textContent();await page.keyboard.press('Escape');await page.locator('#nextDay').click();await page.locator('#skyButton').click();expect(await page.locator('#moonStats').textContent()).not.toBe(before);await expect(page.locator('#skyElements')).toContainText('Tierra');expect(errors).toEqual([]);
+ await page.screenshot({path:'/tmp/vajrakula-sky.png'});
+});
