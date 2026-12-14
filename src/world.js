@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {roomLayout,roomEntrance,insideRoom,canOccupy,YEAR} from './model.js';
+const ELEMENT_COLOR={earth:0xffff55,water:0x55ffff,fire:0xff5555,wind:0x55ff55};
+const GLYPH={earth:'□',water:'≋',fire:'△',wind:'◇'};
 const C={black:0x000000,blue:0x0000aa,green:0x00aa00,cyan:0x00aaaa,red:0xaa0000,purple:0xaa00aa,brown:0xaa5500,gray:0xaaaaaa,dark:0x555555,azure:0x5555ff,lime:0x55ff55,ice:0x55ffff,rose:0xff5555,pink:0xff55ff,gold:0xffff55,white:0xffffff};
 const SIDE=[C.azure,C.rose,C.gold,C.lime];
 const boxGeometry=new THREE.BoxGeometry(1,1,1);
@@ -10,7 +12,7 @@ export class MandalaWorld {
   this.renderer.setPixelRatio(1);this.renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x09091d);this.scene.fog=new THREE.Fog(0x09091d,65,180);
   this.camera=new THREE.PerspectiveCamera(73,1,.1,220);this.camera.rotation.order='YXZ';
-  this.camera.position.set(0,1.75,25);this.yaw=0;this.pitch=0;this.keys=new Set();this.colliders=[];this.materials=new Map();this.textures=[];this.active=false;this.drag=null;this.touch={forward:0,strafe:0};this.quality='low';
+  this.camera.position.set(0,1.75,25);this.yaw=0;this.pitch=0;this.keys=new Set();this.colliders=[];this.materials=new Map();this.textures=[];this.readings=new Map();this.active=false;this.drag=null;this.touch={forward:0,strafe:0};this.quality='low';
   this.scene.add(new THREE.HemisphereLight(0xaaaaff,0x333355,2.2));const light=new THREE.DirectionalLight(0xffffbb,2.5);light.position.set(30,70,35);this.scene.add(light);
   this.target=new THREE.WebGLRenderTarget(640,360,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
   this.postScene=new THREE.Scene();this.postCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
@@ -24,11 +26,11 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
  material(color,unlit=false){const key=`${color}-${unlit}`;if(!this.materials.has(key))this.materials.set(key,unlit?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color,flatShading:true}));return this.materials.get(key);}
  box(group,x,y,z,w,h,d,color,solid=false){const mesh=new THREE.Mesh(boxGeometry,this.material(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);group.add(mesh);if(solid){group.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(mesh);this.colliders.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z});}return mesh;}
  label(text,width=4,height=1){const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#0000aa';ctx.fillRect(0,0,256,64);ctx.strokeStyle='#ffff55';ctx.lineWidth=4;ctx.strokeRect(2,2,252,60);ctx.fillStyle='#ffff55';ctx.font='bold 42px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,128,34);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;this.textures.push(tex);const m=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));m.userData.disposeMaterial=true;return m;}
- build(month){
-  this.month=month;this.rooms=roomLayout(YEAR,month);this.currentRoom=null;this.gateCooldown=performance.now()+2000;this.colliders=[];
+ build(month,year=this.year||YEAR){
+  this.year=year;this.month=month;this.rooms=roomLayout(year,month);this.currentRoom=null;this.gateCooldown=performance.now()+2000;this.colliders=[];
   if(this.root){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry&&o.geometry!==boxGeometry)o.geometry.dispose();if(o.userData.disposeMaterial)o.material.dispose();});this.textures.forEach(t=>t.dispose());this.textures=[];}
   this.root=new THREE.Group();this.scene.add(this.root);
-  const g=this.root;
+  const g=this.root;this.roomMarkers=[];
   // A floating, stepped mandala palace: four walls, four open gates, concentric paths.
   this.box(g,0,-2,0,92,4,92,C.blue);this.box(g,0,-.15,0,84,.3,84,C.dark);
   for(let r=6;r<=30;r+=6){const geom=new THREE.RingGeometry(r-.13,r+.13,64);const ring=new THREE.Mesh(geom,this.material(r%12?C.cyan:C.gold,true));ring.rotation.x=-Math.PI/2;ring.position.y=.025;g.add(ring);}
@@ -46,9 +48,10 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
    const number=this.label(String(room.day).padStart(2,'0'),2,.5);number.position.set(0,4.65,3.7);group.add(number);
    const dateLabel=this.label(room.date.slice(5).replace('-',' / '),4,1);dateLabel.position.set(0,2.8,-3.25);group.add(dateLabel);
    this.box(group,0,.65,-1.6,2,1.3,1.2,C.dark,true);this.box(group,0,1.35,-1.6,2.4,.12,1.5,C.gold);
-   const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.5),this.material(C.gray));crystal.position.set(0,2.05,-1.6);group.add(crystal);
+   const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.5),this.material(C.gray));crystal.position.set(0,2.05,-1.6);group.add(crystal);const markers=[];
    // Two color-neutral placeholders, never a fabricated daily elemental assignment.
-   for(const x of [-.8,.8]){const mark=this.label('?',.5,.5);mark.position.set(x,2.2,-3.2);group.add(mark);}
+   for(const x of [-1.6,1.6]){const mark=this.label('?',.7,.7);mark.position.set(x,2.2,-3.2);group.add(mark);markers.push(mark);}
+   this.roomMarkers.push({date:room.date,group,crystal,markers});
   }
   // Four monumental gateways above the cardinal paths, with layered lintels and banners.
   for(let side=0;side<4;side++){
@@ -72,14 +75,16 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
   for(let i=0;i<32;i++){const a=i*Math.PI/16,r=115;const mountain=new THREE.Mesh(new THREE.ConeGeometry(13+(i%4)*3,22+(i%5)*7,4),this.material(i%2?C.blue:C.purple));mountain.position.set(Math.sin(a)*r,-8,Math.cos(a)*r);g.add(mountain);}
   // Month gates sit inside the courtyard. Walk into one to move through the year.
   this.gates=[{x:-17,z:0,delta:-1},{x:17,z:0,delta:1}];
-  for(const gate of this.gates){const enabled=month+gate.delta>=0&&month+gate.delta<12;const color=enabled?C.cyan:C.dark;
+  for(const gate of this.gates){const enabled=!(year===2026&&month===0&&gate.delta<0)&&!(year===2027&&month===11&&gate.delta>0);const color=enabled?C.cyan:C.dark;
    for(const z of [-1.8,1.8])this.box(g,gate.x,1.8,z,.6,3.6,.5,color,true);this.box(g,gate.x,3.8,0,.8,.4,4.2,color);
-   const l=this.label(enabled?`${gate.delta<0?'<<':'>>'} ${String(month+gate.delta+1).padStart(2,'0')}`:'2026',3,.75);l.position.set(gate.x,3.3,0);l.rotation.y=gate.delta<0?Math.PI/2:-Math.PI/2;g.add(l);
+   const l=this.label(enabled?`${gate.delta<0?'<<':'>>'} ${String((month+gate.delta+12)%12+1).padStart(2,'0')}`:String(year),3,.75);l.position.set(gate.x,3.3,0);l.rotation.y=gate.delta<0?Math.PI/2:-Math.PI/2;g.add(l);
   }
-  this.onRoom(null);this.center();
+  this.applyReadings();this.onRoom(null);this.center();
  }
+ setReadings(readings){this.readings=readings;this.applyReadings();}
+ applyReadings(){for(const item of this.roomMarkers||[]){const row=this.readings.get(item.date);if(!row)continue;item.crystal.material=this.material(ELEMENT_COLOR[row.elements[0]]);item.markers.forEach((old,i)=>{const texture=old.material.map;const ctx=texture.image.getContext('2d');ctx.fillStyle='#0000aa';ctx.fillRect(0,0,256,64);ctx.strokeStyle='#'+ELEMENT_COLOR[row.elements[i]].toString(16).padStart(6,'0');ctx.lineWidth=4;ctx.strokeRect(2,2,252,60);ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 48px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(GLYPH[row.elements[i]],128,34);texture.needsUpdate=true;});}}
  center(){this.camera.position.set(0,1.75,19);this.yaw=0;this.pitch=.03;this.currentRoom=null;this.onRoom(null);}
- teleport(date){const month=Number(date.slice(5,7))-1;if(this.month!==month)this.build(month);const room=this.rooms.find(r=>r.date===date);if(!room)return;const p=roomEntrance(room,1.6);this.camera.position.set(p.x,1.75,p.z);this.yaw=p.yaw;this.pitch=0;this.currentRoom=room;this.onRoom(room);}
+ teleport(date){const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4));if(this.month!==month||this.year!==year)this.build(month,year);const room=this.rooms.find(r=>r.date===date);if(!room)return;const p=roomEntrance(room,1.6);this.camera.position.set(p.x,1.75,p.z);this.yaw=p.yaw;this.pitch=0;this.currentRoom=room;this.onRoom(room);}
  pause(){this.active=false;this.keys.clear();this.touch={forward:0,strafe:0};if(document.pointerLockElement===this.canvas)document.exitPointerLock();}
  play(){this.active=true;this.canvas.focus({preventScroll:true});}
  resize(){const w=innerWidth,h=innerHeight;const width=Math.min(w,this.quality==='high'?1280:720);const height=Math.round(width*h/w);this.renderer.setSize(width,height,false);this.target.setSize(width,height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
@@ -106,7 +111,7 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));for(let i=0;i<steps;i++){const p=this.camera.position;if(canOccupy(p.x+dx/steps,p.z,this.colliders))p.x+=dx/steps;if(canOccupy(p.x,p.z+dz/steps,this.colliders))p.z+=dz/steps;}
    const room=this.rooms.find(r=>insideRoom(this.camera.position,r))||null;
    if(room?.date!==this.currentRoom?.date){this.currentRoom=room;this.onRoom(room);}
-   if(now>this.gateCooldown){for(const gate of this.gates)if(Math.hypot(this.camera.position.x-gate.x,this.camera.position.z)<1.2&&this.month+gate.delta>=0&&this.month+gate.delta<12){this.gateCooldown=now+2000;this.onGate(gate.delta);break;}}
+   if(now>this.gateCooldown){for(const gate of this.gates)if(Math.hypot(this.camera.position.x-gate.x,this.camera.position.z)<1.2&&!(this.year===2026&&this.month===0&&gate.delta<0)&&!(this.year===2027&&this.month===11&&gate.delta>0)){this.gateCooldown=now+2000;this.onGate(gate.delta);break;}}
   }
   this.camera.rotation.set(this.pitch,this.yaw,0,'YXZ');
   // No compulsory camera bob, flashing, or continuous screen movement.

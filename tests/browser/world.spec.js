@@ -1,12 +1,12 @@
 import {test,expect} from '@playwright/test';
-const start=async page=>{await page.goto('/?lang=es&date=2026-12-13');await page.waitForFunction(()=>window.vajrakulaState?.webgl);await page.locator('#enter').click();};
+const start=async page=>{await page.goto('/?lang=es&date=2026-12-13');await page.waitForFunction(()=>window.vajrakulaState?.webgl && window.vajrakulaState.readings===730);await page.locator('#enter').click();};
 test('walk, stop at central plinth, turn, enter a date and read it',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await start(page);
  const initial=await page.evaluate(()=>window.vajrakulaState.position.z);await page.keyboard.down('KeyW');await page.waitForTimeout(1600);await page.keyboard.up('KeyW');
  await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.z)).toBeLessThan(initial-1);
  await page.keyboard.down('KeyW');await page.waitForTimeout(3500);await page.keyboard.up('KeyW');expect((await page.evaluate(()=>window.vajrakulaState.position.z))).toBeGreaterThan(4.2);
  await page.keyboard.down('KeyQ');await page.waitForTimeout(300);await page.keyboard.up('KeyQ');expect((await page.evaluate(()=>window.vajrakulaState.position.yaw))).toBeGreaterThan(0);
- await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-13"]').click();await expect(page.locator('#readPrompt')).toBeVisible();await page.keyboard.press('KeyE');await expect(page.locator('#readingDialog')).toBeVisible();await expect(page.locator('#elementReading')).toContainText('No se han inferido');expect(errors).toEqual([]);
+ await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-13"]').click();await expect(page.locator('#readPrompt')).toBeVisible();await page.keyboard.press('KeyE');await expect(page.locator('#readingDialog')).toBeVisible();await expect(page.locator('#elementReading')).toContainText('Fuego · Tierra');expect(errors).toEqual([]);
 });
 test('all months and all six languages, sharing and persistence',async({page})=>{
  await start(page);await page.locator('#mapButton').click();
@@ -22,4 +22,12 @@ test('touch movement, look, responsive dialogs and no horizontal overflow',async
 });
 test('WebGL failure preserves accessible date navigation',async({browser})=>{
  const context=await browser.newContext();await context.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return String(type).startsWith('webgl')?null:original.call(this,type,...args);};});const page=await context.newPage();await page.goto('/?lang=en');await expect(page.locator('#errorBanner')).toBeVisible();await page.locator('#mapButton').click();await page.locator('#days button').first().click();await expect(page.locator('#readingDialog')).toBeVisible();await context.close();
+});
+
+test('2027 daily readings expose source attribution, leap-month conventions and shifted observances',async({page})=>{
+ await start(page);await page.locator('#mapButton').click();await page.selectOption('#yearSelect','2027');
+ await page.locator('#monthChoices button').nth(3).click();await page.locator('[data-date="2027-04-07"]').click();await page.keyboard.press('KeyE');
+ await expect(page.locator('#lunarReading')).toContainText('Mes intercalar');await expect(page.locator('#elementReading')).toHaveText('Agua · Agua');await expect(page.locator('#conventionNote')).toBeVisible();
+ await expect(page.locator('#readingSourceLink')).toHaveAttribute('href','https://zangli.org/en/date/2027-04-07');await expect(page.locator('#elementSourceLink')).toHaveAttribute('href',/tibastro/);
+ await page.keyboard.press('Escape');await page.locator('#mapButton').click();await page.locator('#dateInput').fill('2027-06-13');await page.locator('#travelForm button').click();await page.keyboard.press('KeyE');await expect(page.locator('#observanceReading')).toContainText('Guru Rinpoche');await expect(page.locator('#observanceReading')).toContainText('Adelantado');
 });
