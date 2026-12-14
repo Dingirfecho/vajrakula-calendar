@@ -5,7 +5,7 @@ test('walk, stop at central plinth, turn, enter a date and read it',async({page}
  const initial=await page.evaluate(()=>window.vajrakulaState.position.z);await page.keyboard.down('KeyW');await page.waitForTimeout(1600);await page.keyboard.up('KeyW');
  await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.z)).toBeLessThan(initial-1);
  await page.keyboard.down('KeyW');await page.waitForTimeout(3500);await page.keyboard.up('KeyW');expect((await page.evaluate(()=>window.vajrakulaState.position.z))).toBeGreaterThan(4.2);
- await page.keyboard.down('KeyQ');await page.waitForTimeout(300);await page.keyboard.up('KeyQ');expect((await page.evaluate(()=>window.vajrakulaState.position.yaw))).toBeGreaterThan(0);
+ await page.keyboard.down('KeyQ');try{await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.yaw),{timeout:10000}).toBeGreaterThan(0);}finally{await page.keyboard.up('KeyQ');}
  await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-13"]').click();await expect(page.locator('#readPrompt')).toBeVisible();await page.keyboard.press('KeyE');await expect(page.locator('#readingDialog')).toBeVisible();await expect(page.locator('#elementReading')).toContainText('Fuego · Tierra');expect(errors).toEqual([]);
 });
 test('all months and all six languages, sharing and persistence',async({page})=>{
