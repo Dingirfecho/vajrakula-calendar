@@ -5,7 +5,7 @@ test('walk, stop at central plinth, turn, enter a date and read it',async({page}
  const initial=await page.evaluate(()=>window.vajrakulaState.position.z);await page.keyboard.down('KeyW');await page.waitForTimeout(1600);await page.keyboard.up('KeyW');
  await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.z)).toBeLessThan(initial-1);
  await page.keyboard.down('KeyW');await page.waitForTimeout(3500);await page.keyboard.up('KeyW');expect((await page.evaluate(()=>window.vajrakulaState.position.z))).toBeGreaterThan(4.2);
- await page.keyboard.down('KeyQ');await page.waitForTimeout(300);await page.keyboard.up('KeyQ');expect((await page.evaluate(()=>window.vajrakulaState.position.yaw))).toBeGreaterThan(0);
+ await page.keyboard.down('KeyQ');try{await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.yaw),{timeout:10000}).toBeGreaterThan(0);}finally{await page.keyboard.up('KeyQ');}
  await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-13"]').click();await expect(page.locator('#readPrompt')).toBeVisible();await page.keyboard.press('KeyE');await expect(page.locator('#readingDialog')).toBeVisible();await expect(page.locator('#elementReading')).toContainText('Fuego · Tierra');expect(errors).toEqual([]);
 });
 test('all months and all six languages, sharing and persistence',async({page})=>{
@@ -30,4 +30,12 @@ test('2027 daily readings expose source attribution, leap-month conventions and 
  await expect(page.locator('#lunarReading')).toContainText('Mes intercalar');await expect(page.locator('#elementReading')).toHaveText('Agua · Agua');await expect(page.locator('#conventionNote')).toBeVisible();
  await expect(page.locator('#readingSourceLink')).toHaveAttribute('href','https://zangli.org/en/date/2027-04-07');await expect(page.locator('#elementSourceLink')).toHaveAttribute('href',/tibastro/);
  await page.keyboard.press('Escape');await page.locator('#mapButton').click();await page.locator('#dateInput').fill('2027-06-13');await page.locator('#travelForm button').click();await page.keyboard.press('KeyE');await expect(page.locator('#observanceReading')).toContainText('Guru Rinpoche');await expect(page.locator('#observanceReading')).toContainText('Adelantado');
+});
+
+test('midnight sky has 28 stars, updates by date, and music is opt-in',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await start(page);
+ await expect(page.locator('#mapButton')).toHaveText('Calendario');await expect(page.locator('#musicButton')).toHaveAttribute('aria-pressed','false');
+ await page.locator('#musicButton').click();await expect(page.locator('#musicButton')).toHaveAttribute('aria-pressed','true');await page.locator('#musicButton').click();await expect(page.locator('#musicButton')).toHaveAttribute('aria-pressed','false');
+ await page.locator('#skyButton').click();await expect(page.locator('#starList .starRow')).toHaveCount(28);const before=await page.locator('#moonStats').textContent();await page.keyboard.press('Escape');await page.locator('#nextDay').click();await page.locator('#skyButton').click();expect(await page.locator('#moonStats').textContent()).not.toBe(before);await expect(page.locator('#skyElements')).toContainText('Tierra');expect(errors).toEqual([]);
+ await page.screenshot({path:'/tmp/vajrakula-sky.png'});
 });

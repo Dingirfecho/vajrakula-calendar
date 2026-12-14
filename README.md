@@ -50,3 +50,12 @@ The original five-festival edition remains in Git history (`b07abb6`). The curre
 ## Deployment
 
 `npm run build` produces static `dist/` files with relative asset paths. GitHub Actions tests and builds the app, then publishes it to Pages from `main`.
+
+The **Sky & elements** button opens the 28 reference stars from Rigpa Wiki,
+computed for 00:00 IST in Bodhgaya on the selected day, alongside the daily
+Phugpa elements. The palace's floating Moon shows that instant's lunar phase;
+the sky chart includes its actual altitude, even below the horizon. See
+[calculation conventions and attribution](docs/SOURCES.md#midnight-sky-and-28-reference-stars).
+
+**Play music** starts an original atmospheric retro drone. **Mute music** fades
+it out; volume is adjustable under **Controls**. Sound never starts automatically.

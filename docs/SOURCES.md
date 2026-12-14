@@ -43,3 +43,41 @@ npm run build
 The importer refuses wrong years, duplicate civil dates, missing dates, unsupported elements, weekday mismatches and lunar day/month mismatches. Source hashes are recorded in each yearly JSON. Native-speaker review of religious terminology remains advisable; translations are editorial.
 
 The earlier requested Drukpa app is not the data source. The user subsequently supplied Zangli as the usable reference; the site names its actual sources throughout.
+
+## Midnight sky and 28 reference stars
+
+The observing instant is **00:00 IST (UTC+05:30)** at the start of the selected
+civil day, at 24.696° N, 84.991° E, elevation 110 m near Bodhgaya's Mahabodhi Temple.
+It is always 18:30 UTC on the preceding date. Astronomy Engine computes the Moon's
+illuminated fraction and phase, and topocentric horizontal positions. Azimuth is
+clockwise from north; altitude is geometric (no atmospheric refraction).
+
+Names, order and star identifications follow the user-selected
+[Rigpa Wiki list](https://rigpawiki.org/index.php?title=Twenty-eight_constellations&oldid=81766).
+This source is not a set of astronomical mansion boundaries. Its identifications
+are preserved rather than silently replaced with a different nakshatra system.
+Two entries lack a unique star: Lyra is represented by Vega; unspecified Arietis
+by 41 Arietis. These choices are disclosed in the interface. No nearest-star rule
+is used to invent the Moon's traditional mansion or elemental associations.
+
+The 28 J2000 reference positions in `src/constellations.json` are an extracted and
+renamed subset of David Nash's [HYG v4.1 catalogue](https://github.com/astronexus/HYG-Database),
+licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+This adapted data file remains under that license. Catalogue IDs are retained;
+distance is converted from parsecs to light years. Astronomy Engine applies
+precession, nutation and observer transformations; proper motion is not propagated,
+so positions are an educational approximation, displayed to 0.1 degree.
+
+The phase disc above the palace is a symbolic, north-up display, deliberately
+visible even when the actual Moon is below the horizon. The sky chart shows its
+real computed altitude and azimuth, including the lower hemisphere. Gold 3D markers
+show the reference stars above the horizon, from the central courtyard viewpoint.
+The existing daily Phugpa mansion and elements are almanac readings, **not** values
+recomputed for the midnight observing instant.
+
+## Music
+
+`src/music.js` is an original, procedural Web Audio drone: slowly beating triangle
+and sine tones, fifths, filtering and feedback delay. There are no third-party
+recordings. Playback requires a deliberate click, starts muted, and has mute and
+volume controls. New UI labels are provided in all six supported languages.
