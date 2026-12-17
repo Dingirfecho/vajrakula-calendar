@@ -138,7 +138,7 @@ const heldMoves=new Set();const updateTouch=()=>{if(world)world.touch={forward:(
 for(const b of document.querySelectorAll('[data-move]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);heldMoves.add(b.dataset.move);updateTouch();});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{heldMoves.delete(b.dataset.move);updateTouch();});}
 function webglError(){$('errorBanner').textContent=t().unsupported;$('errorBanner').hidden=false;}
 renderLanguage();
-try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError});world.build(month,year);world.setSky(skyCache);}catch(error){console.error('WebGL initialization failed',error);webglError();}
+try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError,onRestored:()=>{$("errorBanner").hidden=true;resume();}});world.build(month,year);world.setSky(skyCache);}catch(error){console.error('WebGL initialization failed',error);webglError();}
 Promise.all(YEARS.map(async y=>{const r=await fetch(`${import.meta.env.BASE_URL}data/calendar-${y}.json`);if(!r.ok)throw new Error('Dataset unavailable');return validateReadings(await r.json());})).then(maps=>{
  readings=new Map(maps.flatMap(m=>[...m]));world?.setReadings(readings);renderHUD();renderAtlas();renderReading();
 }).catch(error=>{loadFailed=true;renderHUD();console.warn('Daily data unavailable:',error.message);});

@@ -39,3 +39,18 @@ test('midnight sky has 28 stars, updates by date, and music is opt-in',async({pa
  await page.locator('#skyButton').click();await expect(page.locator('#starList .starRow')).toHaveCount(28);const before=await page.locator('#moonStats').textContent();await page.keyboard.press('Escape');await page.locator('#nextDay').click();await page.locator('#skyButton').click();expect(await page.locator('#moonStats').textContent()).not.toBe(before);await expect(page.locator('#skyElements')).toContainText('Tierra');expect(errors).toEqual([]);
  await page.screenshot({path:'/tmp/vajrakula-sky.png'});
 });
+
+test('resume walking after the WebGL context recovers',async({page})=>{
+ await start(page);
+ await page.evaluate(()=>{
+  window.loss=document.querySelector('#world').getContext('webgl2').getExtension('WEBGL_lose_context');
+  window.loss.loseContext();
+ });
+ await expect(page.locator('#errorBanner')).toBeVisible({timeout:15000});
+ await page.evaluate(()=>window.loss.restoreContext());
+ await expect(page.locator('#errorBanner')).toBeHidden({timeout:20000});
+ const before=await page.evaluate(()=>window.vajrakulaState.position.z);
+ await page.keyboard.down('KeyW');
+ await page.waitForFunction(z=>window.vajrakulaState.position.z<z,before);
+ await page.keyboard.up('KeyW');
+});
