@@ -74,7 +74,7 @@ struct CalendarFace: View {
         ScrollView {
             VStack(spacing:8) {
                 Text("✦ VAJRAKULA ✦").font(.caption2.monospaced().bold()).foregroundStyle(.yellow)
-                Text(date, format:.dateTime.day().month(.abbreviated).year().locale(Locale(identifier:lang))).bold()
+                Text(verbatim: date.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier:lang)))).bold()
                 if let r = Almanac.shared?.days[id] {
                     HStack {
                         Moon(phase:r.phase)
@@ -110,8 +110,9 @@ struct CalendarFace: View {
                     Text("2026 – 2027")
                     Button("01 · 2027") { chosen = calendar.date(from:DateComponents(year:2027,month:1,day:1)) }
                 }
-                Button(names[languages.firstIndex(of:lang) ?? 0]) {
-                    language = languages[((languages.firstIndex(of:lang) ?? 0)+1)%languages.count]
+                Button((language.isEmpty ? "◎ " : "") + names[languages.firstIndex(of:lang) ?? 0]) {
+                    let options = [""] + languages
+                    language = options[((options.firstIndex(of:language) ?? 0)+1)%options.count]
                 }
                 Text("zangli.org · CC BY 4.0\nTibastro · Phugpa\nAstronomy Engine").font(.caption2).foregroundStyle(.secondary)
             }.font(.footnote).multilineTextAlignment(.center)
