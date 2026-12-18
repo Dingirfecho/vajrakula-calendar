@@ -96,3 +96,25 @@ test('touch pad releases, two-finger look, rapid day changes and reading',async(
  expect(box.x+box.width).toBeLessThanOrEqual(440);
  await context.close();
 });
+
+test('long press on the center reticle cannot select game text',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:440,height:956},hasTouch:true,isMobile:true});
+ const page=await context.newPage();
+ await start(page);
+ await page.locator('#mapButton').tap();
+ await page.locator('[data-date="2026-12-17"]').tap();
+ const sight=page.locator('#crosshair');
+ await expect(sight).toBeVisible();
+ await expect(sight).toBeEmpty();
+ await expect(sight).toHaveCSS('pointer-events','none');
+ await expect(page.locator('#currentDate')).toHaveCSS('user-select','none');
+ const client=await context.newCDPSession(page);
+ await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:220,y:478}]});
+ await page.waitForTimeout(1100);
+ await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ expect(await page.evaluate(()=>getSelection().toString())).toBe('');
+ expect(await page.evaluate(()=>document.elementFromPoint(220,478).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})))).toBe(false);
+ await page.locator('#touchRead').tap();
+ await expect(page.locator('#readingDialog')).toBeVisible();
+ await context.close();
+});
