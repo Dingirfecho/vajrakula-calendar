@@ -54,3 +54,45 @@ test('resume walking after the WebGL context recovers',async({page})=>{
  await page.waitForFunction(z=>window.vajrakulaState.position.z<z,before);
  await page.keyboard.up('KeyW');
 });
+
+test('touch pad releases, two-finger look, rapid day changes and reading',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:440,height:956},hasTouch:true,isMobile:true});
+ const page=await context.newPage();
+ await start(page);
+ const up=page.locator('[data-move=forward]');
+ const center=async locator=>{
+   const {x,y,width,height}=await locator.boundingBox();
+   return {x:Math.round(x+width/2),y:Math.round(y+height/2)};
+ };
+ const finger={...await center(up),id:1};
+ const cdp=await context.newCDPSession(page);
+ const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+ await send('touchStart',finger);
+ await page.waitForTimeout(700);
+ await expect(up).toHaveClass(/held/);
+ expect(await page.evaluate(()=>getSelection().toString())).toBe('');
+ const yaw=await page.evaluate(()=>window.vajrakulaState.position.yaw);
+ await send('touchStart',finger,{x:270,y:360,id:2});
+ await send('touchMove',finger,{x:330,y:360,id:2});
+ await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.yaw)).not.toBe(yaw);
+ await send('touchMove',{x:220,y:500,id:1},{x:330,y:360,id:2});
+ await expect(up).not.toHaveClass(/held/);
+ await send('touchCancel');
+ await send('touchStart',finger);
+ await send('touchCancel');
+ await expect(up).not.toHaveClass(/held/);
+ await send('touchStart',finger);
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ await expect(up).not.toHaveClass(/held/);
+ await send('touchEnd');
+ const next=await center(page.locator('#nextDay'));
+ for(let i=0;i<2;i++)await page.touchscreen.tap(next.x,next.y);
+ await expect(page.locator('#touchRead')).toContainText('15');
+ await page.locator('#touchRead').tap();
+ await expect(page.locator('#readingDialog')).toBeVisible();
+ expect(await page.evaluate(()=>visualViewport.scale)).toBe(1);
+ const box=await page.locator('#readingDialog').boundingBox();
+ expect(box.x).toBeGreaterThanOrEqual(0);
+ expect(box.x+box.width).toBeLessThanOrEqual(440);
+ await context.close();
+});

@@ -98,18 +98,18 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
  applyReadings(){for(const item of this.roomMarkers||[]){const row=this.readings.get(item.date);if(!row)continue;item.crystal.material=this.material(ELEMENT_COLOR[row.elements[0]]);item.markers.forEach((old,i)=>{const texture=old.material.map;const ctx=texture.image.getContext('2d');ctx.fillStyle='#0000aa';ctx.fillRect(0,0,256,64);ctx.strokeStyle='#'+ELEMENT_COLOR[row.elements[i]].toString(16).padStart(6,'0');ctx.lineWidth=4;ctx.strokeRect(2,2,252,60);ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 48px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(GLYPH[row.elements[i]],128,34);texture.needsUpdate=true;});}}
  center(){this.camera.position.set(0,1.75,19);this.yaw=0;this.pitch=.2;this.currentRoom=null;this.onRoom(null);}
  teleport(date){const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4));if(this.month!==month||this.year!==year)this.build(month,year);const room=this.rooms.find(r=>r.date===date);if(!room)return;const p=roomEntrance(room,1.6);this.camera.position.set(p.x,1.75,p.z);this.yaw=p.yaw;this.pitch=0;this.currentRoom=room;this.onRoom(room);}
- pause(){this.active=false;this.keys.clear();this.touch={forward:0,strafe:0};if(document.pointerLockElement===this.canvas)document.exitPointerLock();}
+ pause(){this.active=false;this.drag=null;this.keys.clear();this.touch={forward:0,strafe:0};if(document.pointerLockElement===this.canvas)document.exitPointerLock();}
  play(){this.active=true;this.canvas.focus({preventScroll:true});}
  resize(){const w=innerWidth,h=innerHeight;const width=Math.min(w,this.quality==='high'?1280:720);const height=Math.round(width*h/w);this.renderer.setSize(width,height,false);this.target.setSize(width,height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
  listen(){
-  window.addEventListener('resize',()=>this.resize());window.addEventListener('blur',()=>{this.keys.clear();this.touch={forward:0,strafe:0};});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){this.keys.clear();this.touch={forward:0,strafe:0};}});
+  window.addEventListener('resize',()=>this.resize());window.addEventListener('blur',()=>{this.drag=null;this.keys.clear();this.touch={forward:0,strafe:0};});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){this.drag=null;this.keys.clear();this.touch={forward:0,strafe:0};}});
   window.addEventListener('keydown',e=>{if(!this.active||e.target.matches('input,select,textarea,button')||e.metaKey||e.ctrlKey||e.altKey)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyR','ShiftLeft','ShiftRight'].includes(e.code)){e.preventDefault();this.keys.add(e.code);}});
   window.addEventListener('keyup',e=>this.keys.delete(e.code));
-  this.canvas.addEventListener('pointerdown',e=>{if(!this.active)return;this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,type:e.pointerType};this.canvas.setPointerCapture(e.pointerId);});
+  this.canvas.addEventListener('pointerdown',e=>{if(!this.active||this.drag)return;this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,type:e.pointerType};this.canvas.setPointerCapture(e.pointerId);});
   this.canvas.addEventListener('pointermove',e=>{if(!this.active||document.pointerLockElement===this.canvas||!this.drag||e.pointerId!==this.drag.id)return;const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;this.yaw-=dx*.004;this.pitch=Math.max(-1,Math.min(1,this.pitch-dy*.003));this.drag.moved ||=Math.abs(dx)+Math.abs(dy)>2;this.drag.x=e.clientX;this.drag.y=e.clientY;});
-  this.canvas.addEventListener('pointerup',()=>{if(this.drag&&!this.drag.moved&&this.drag.type==='mouse'&&this.active&&this.canvas.requestPointerLock){try{this.canvas.requestPointerLock()?.catch(()=>{});}catch{}}this.drag=null;});
-  this.canvas.addEventListener('pointercancel',()=>{this.drag=null;});
+  this.canvas.addEventListener('pointerup',e=>{if(this.drag?.id!==e.pointerId)return;if(this.drag&&!this.drag.moved&&this.drag.type==='mouse'&&this.active&&this.canvas.requestPointerLock){try{this.canvas.requestPointerLock()?.catch(()=>{});}catch{}}this.drag=null;});
+  for(const event of ['pointercancel','lostpointercapture'])this.canvas.addEventListener(event,e=>{if(this.drag?.id===e.pointerId)this.drag=null;});
   document.addEventListener('mousemove',e=>{if(document.pointerLockElement===this.canvas&&this.active){this.yaw-=e.movementX*.0025;this.pitch=Math.max(-1,Math.min(1,this.pitch-e.movementY*.0025));}});
  }
  animate(now){

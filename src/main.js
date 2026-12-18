@@ -1,3 +1,4 @@
+import {bindPad,touchGuide} from './touch.js';
 import './style.css';
 import {skyForDate,paintMoon} from './sky.js';
 import {skyMessages} from './sky-i18n.js';
@@ -33,6 +34,8 @@ function syncURL(){const url=new URL(location.href);if(automatic)url.searchParam
 function markVisited(date){visited.add(date);storage.set('vajrakula-visited',JSON.stringify([...visited]));$('visitedCount').textContent=`${visited.size} / 730 ${t().visited}`;}
 function onRoom(value){room=value;$('readPrompt').hidden=!room||!entered;if(room){selected=room.date;markVisited(selected);syncURL();}$('roomNumber').textContent=room?String(room.day).padStart(2,'0'):'';renderHUD();}
 function renderHUD(){
+ $('touchRead').classList.toggle('inRoom',!!room);
+ $('touchRead').textContent=t().reading+(room?' · '+String(room.day).padStart(2,'0'):'');
  renderSky();
  $('currentDate').textContent=fmt(selected);$('placeName').textContent=room?`${t().room} ${String(room.day).padStart(2,'0')}`:`${t().hall} · ${monthName(month)}`;
  $('miniMapLabel').textContent=`${monthName(month)} · ${year}`;$('visitedCount').textContent=`${visited.size} / 730 ${t().visited}`;
@@ -43,6 +46,11 @@ function renderHUD(){
 function renderLanguage(){
  document.documentElement.lang=lang;autoOption.textContent='◎ Auto · '+$('language').querySelector('[value="'+lang+'"]').textContent;$('language').value=automatic?'auto':lang;
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t()[el.dataset.i18n]);
+ if(matchMedia('(pointer: coarse)').matches){
+  const [walk,look,read]=touchGuide[lang];
+  const labels={walk,look,helpText:[walk,look,read.replace('{reading}',t().reading)].join(' · ')};
+  for(const [key,label] of Object.entries(labels))document.querySelectorAll('[data-i18n="'+key+'"]').forEach(el=>el.textContent=label);
+ }
  document.querySelectorAll('[data-close]').forEach(el=>el.ariaLabel=t().close);
  $('musicButton').textContent=drone.playing?t().mute:t().music;
  $('world').ariaLabel=`Vajrakula · ${t().title}`;renderHUD();renderAtlas();renderReading();syncURL();
@@ -115,7 +123,7 @@ function renderSky(){
 $('skyButton').onclick=()=>{renderSky();openDialog('skyDialog');};
 $('musicButton').onclick=async()=>{try{await drone.toggle();$('musicButton').textContent=drone.playing?t().mute:t().music;$('musicButton').setAttribute('aria-pressed',String(drone.playing));$('audioStatus').textContent='';}catch{$('audioStatus').textContent=t().audioError;openDialog('helpDialog');}};
 $('musicVolume').oninput=e=>drone.setVolume(Number(e.target.value)/100);
-function openDialog(id){world?.pause();if(!$(id).open)$(id).showModal();}
+function openDialog(id){resetPad();world?.pause();if(!$(id).open)$(id).showModal();}
 function resume(){if(entered&&!document.querySelector('dialog[open]'))world?.play();}
 function start(){entered=true;$('welcome').hidden=true;for(const id of ['dateHud','navigation','bottomHint','crosshair','touchControls'])$(id).hidden=false;$('readPrompt').hidden=!room;world?.play();}
 function travel(date){if(!validDate(date))return;selected=date;year=Number(date.slice(0,4));month=Number(date.slice(5,7))-1;atlasYear=year;atlasMonth=month;document.querySelectorAll('dialog[open]').forEach(d=>d.close());start();world?.teleport(date);syncURL();renderHUD();renderAtlas();if(!world)openReading();}
@@ -134,9 +142,8 @@ $('center').onclick=()=>{year=atlasYear;month=atlasMonth;selected=iso(year,month
 $('quality').onchange=e=>{if(world){world.quality=e.target.value;world.resize();}};
 for(const d of document.querySelectorAll('dialog')){d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());d.addEventListener('close',resume);d.addEventListener('click',e=>{if(e.target===d){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}});}
 window.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea,button')||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;if(e.code==='KeyM'){e.preventDefault();atlasYear=year;atlasMonth=month;renderAtlas();openDialog('atlas');}if(e.code==='KeyE'&&entered&&room){e.preventDefault();openReading();}});
-const heldMoves=new Set();const updateTouch=()=>{if(world)world.touch={forward:(heldMoves.has('forward')?1:0)-(heldMoves.has('back')?1:0),strafe:(heldMoves.has('right')?1:0)-(heldMoves.has('left')?1:0)};};
-for(const b of document.querySelectorAll('[data-move]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);heldMoves.add(b.dataset.move);updateTouch();});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{heldMoves.delete(b.dataset.move);updateTouch();});}
-function webglError(){$('errorBanner').textContent=t().unsupported;$('errorBanner').hidden=false;}
+const resetPad=bindPad(document.querySelector('.dpad'), state=>{if(world)world.touch=state;});
+function webglError(){resetPad();$('errorBanner').textContent=t().unsupported;$('errorBanner').hidden=false;}
 renderLanguage();
 try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError,onRestored:()=>{$("errorBanner").hidden=true;resume();}});world.build(month,year);world.setSky(skyCache);}catch(error){console.error('WebGL initialization failed',error);webglError();}
 Promise.all(YEARS.map(async y=>{const r=await fetch(`${import.meta.env.BASE_URL}data/calendar-${y}.json`);if(!r.ok)throw new Error('Dataset unavailable');return validateReadings(await r.json());})).then(maps=>{
