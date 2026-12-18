@@ -9,3 +9,20 @@
 @media(max-width:700px){.top{padding-top:5px}.topActions{gap:4px}.brand span{display:none}.welcome{max-height:62dvh}}
 
 @media (pointer: coarse) { #readPrompt { display: none !important; } }
+
+/* Keep long presses and rapid taps on the game controls inside the game. */
+button,button *,canvas,.hud,.dpad,#touchControls {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+button,select,a {touch-action:manipulation}
+.dpad,.dpad button,#touchRead {touch-action:none}
+@media (pointer:coarse) {
+  body {touch-action:manipulation}
+  dialog,.welcome {touch-action:pan-y;overscroll-behavior:contain}
+  .dpad button:not(.held) {color:white;background:#000d;border-color:var(--line)}
+  .dpad button.held {color:#000;background:var(--gold);border-color:white}
+  #touchRead {min-height:48px;max-width:min(160px,calc(100vw - 200px));padding:9px;font-size:13px}
+  #touchRead.inRoom {background:var(--gold);color:black;border:2px solid white;font-weight:bold}
+}

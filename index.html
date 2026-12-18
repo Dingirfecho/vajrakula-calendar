@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0000aa"><meta name="description" content="Walk inside a pixel-art 3D mandala. A chamber for every day, in six languages."><title>Vajrakula · Mandala World</title></head><body>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+  // Suppress double-tap zoom in the packaged iOS game only.
+  if (location.protocol === 'capacitor:') {
+    document.querySelector('meta[name=viewport]').content += ',maximum-scale=1,user-scalable=no';
+  }
+</script><meta name="theme-color" content="#0000aa"><meta name="description" content="Walk inside a pixel-art 3D mandala. A chamber for every day, in six languages."><title>Vajrakula · Mandala World</title></head><body>
 <canvas id="world" tabindex="0" aria-label="Mandala 3D"></canvas><div id="vignette" aria-hidden="true"></div>
 <header class="hud top"><a class="brand" href="./">✦ VAJRAKULA<span>MANDALA WORLD / 02</span></a><div class="topActions"><button id="mapButton" data-i18n="map"></button><button id="skyButton" data-i18n="sky"></button><button id="musicButton" data-i18n="music" aria-pressed="false"></button><button id="helpButton" aria-label="Controles">?</button><select id="language" aria-label="Language"><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="es">Castellano</option><option value="hi">हिन्दी</option><option value="zh">中文</option></select></div></header>
 <main>
