@@ -142,6 +142,11 @@ $('center').onclick=()=>{year=atlasYear;month=atlasMonth;selected=iso(year,month
 $('quality').onchange=e=>{if(world){world.quality=e.target.value;world.resize();}};
 for(const d of document.querySelectorAll('dialog')){d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close());d.addEventListener('close',resume);d.addEventListener('click',e=>{if(e.target===d){const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();}});}
 window.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea,button')||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;if(e.code==='KeyM'){e.preventDefault();atlasYear=year;atlasMonth=month;renderAtlas();openDialog('atlas');}if(e.code==='KeyE'&&entered&&room){e.preventDefault();openReading();}});
+for (const event of ['contextmenu','selectstart']) {
+ document.addEventListener(event, e=>{
+  if (entered && e.target instanceof Element && !e.target.closest('dialog,input,select,textarea,a')) e.preventDefault();
+ },true);
+}
 const resetPad=bindPad(document.querySelector('.dpad'), state=>{if(world)world.touch=state;});
 function webglError(){resetPad();$('errorBanner').textContent=t().unsupported;$('errorBanner').hidden=false;}
 renderLanguage();
