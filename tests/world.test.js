@@ -13,7 +13,7 @@ test('chamber entrances and occupied spaces agree on all four rotated sides',()=
 test('collision radius blocks walls and allows open doorways',()=>{const walls=[{minX:3,maxX:4,minZ:-2,maxZ:2}];assert.equal(canOccupy(2.9,0,walls),false);assert.equal(canOccupy(2,0,walls),true);assert.equal(canOccupy(3,3,walls),true);});
 test('empty input stays empty and 730 published rows have complete provenance',()=>{
  assert.equal(validateReadings({schemaVersion:1,year:2026,days:[]}).size,0);
- for(const year of [2026,2027]){const payload=JSON.parse(readFileSync(new URL(`../public/data/calendar-${year}.json`,import.meta.url)));const days=validateReadings(payload);assert.equal(days.size,365);for(const day of days.values()){assert.ok(day.source.url.startsWith('https://zangli.org/'));assert.ok(day.elementSource.url.startsWith('https://tibastro.be/'));assert.ok(day.mansion);}}
+ for(const year of [2026,2027]){const payload=JSON.parse(readFileSync(new URL(`../public/data/calendar-${year}.json`,import.meta.url)));const days=validateReadings(payload);assert.equal(days.size,365);for(const day of days.values()){assert.ok(day.source.url.startsWith('https://zangli.org/'));assert.ok(day.elementSource.url.startsWith('https://arxiv.org/abs/1401.6285'));assert.ok(day.mansion);}}
 });
 test('verified daily rows require a source, lunar date and supported elements',()=>{
  const row={date:'2026-12-13',elements:['fire','water'],lunar:{month:11,day:4},source:{url:'https://example.org/source',title:'TEST FIXTURE — not a real reading'},elementSource:{url:'https://example.org/elements'}};
@@ -37,4 +37,12 @@ test('source fixtures preserve Losar, leap month, repeated days and shifted obse
 test('weekday element is consistent across every dated source row',()=>{
  const expected=['fire','water','fire','water','wind','earth','earth'];
  for(const year of [2026,2027]){const payload=JSON.parse(readFileSync(new URL(`../public/data/calendar-${year}.json`,import.meta.url)));for(const row of payload.days)assert.equal(row.elements[0],expected[new Date(row.date+'T12:00:00Z').getUTCDay()]);}
+});
+
+test('daily sectors distinguish civil dates and preserve the dawn boundary',()=>{
+ const rows=validateReadings(JSON.parse(readFileSync(new URL('../public/data/calendar-2027.json',import.meta.url))));
+ assert.equal(new Set([...rows.values()].map(row=>row.mansion)).size,27);
+ assert.equal(rows.get('2027-10-08').mansion,'snrubs');
+ assert.deepEqual(rows.get('2027-10-08').elements,['earth','water']);
+ assert.equal([...rows.values()].filter(row=>row.intercalaryConventionDiffers).length,59);
 });

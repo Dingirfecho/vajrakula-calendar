@@ -114,7 +114,7 @@ struct CalendarFace: View {
                     let options = [""] + languages
                     language = options[((options.firstIndex(of:language) ?? 0)+1)%options.count]
                 }
-                Text("zangli.org · CC BY 4.0\nTibastro · Phugpa\nAstronomy Engine").font(.caption2).foregroundStyle(.secondary)
+                Text("zangli.org · CC BY 4.0\nVajrakula · Phugpa\nAstronomy Engine").font(.caption2).foregroundStyle(.secondary)
             }.font(.footnote).multilineTextAlignment(.center)
         }
     }

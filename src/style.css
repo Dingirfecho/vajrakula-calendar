@@ -7,3 +7,5 @@
 
 .top{top:env(safe-area-inset-top,0px)}
 @media(max-width:700px){.top{padding-top:5px}.topActions{gap:4px}.brand span{display:none}.welcome{max-height:62dvh}}
+
+@media (pointer: coarse) { #readPrompt { display: none !important; } }

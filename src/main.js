@@ -94,7 +94,7 @@ function renderReading(){
  $('eclipseReading').textContent=data?.eclipse?`${eclipseNames[lang][data.eclipse.kind]} · ${t().eclipseNote} ${data.eclipse.maximumUTC.replace('T',' ').replace('Z','')}`:'';
  $('conventionNote').hidden=!data?.intercalaryConventionDiffers;$('conventionNote').textContent=t().convention;
  $('readingSourceLink').href=data?.source.url||`https://zangli.org/en/${year}/`;$('readingSourceLink').textContent='Zangli · CC BY 4.0 ↗';
- $('elementSourceLink').href=data?.elementSource.url||'https://tibastro.be';$('elementSourceLink').textContent=t().elementSource+' · Tibastro ↗';
+ $('elementSourceLink').href=data?.elementSource.url||'https://arxiv.org/abs/1401.6285';$('elementSourceLink').textContent=t().elementSource+' · Vajrakula ↗';
 }
 function renderSky(){
  if(!skyCache||skyCache.date!==selected){skyCache=skyForDate(selected);world?.setSky(skyCache);}

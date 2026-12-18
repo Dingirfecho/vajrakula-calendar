@@ -2,7 +2,7 @@
 
 ## Dates and observances: Zangli
 
-User-selected reference: https://zangli.org/en/2027/ . The 2026 and 2027 daily JSON exports are available through https://zangli.org/data/index.json under **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Attribution: **zangli.org (百年藏曆)**. Data version: `20261201-1`. Retrieved December 14, 2026.
+User-selected reference: https://zangli.org/en/2027/ . The 2026 and 2027 daily JSON exports are available through https://zangli.org/data/index.json under **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Attribution: **zangli.org (百年藏曆)**. Data version: `20261217-1`. Retrieved December 18, 2026.
 
 Vajrakula adapts the JSON into its daily-record schema and translates the interface/observance names into English, Portuguese, French, Spanish, Hindi and simplified Chinese. Attribution and source links are provided in the application and each daily reading. This is an independent adaptation, not an endorsed product.
 
@@ -10,37 +10,36 @@ Zangli's crosswalk is based on *Tibetan, Gregorian and Chinese Lunar Calendar Co
 
 Eclipses are indexed by **Beijing date**. Their maximum is supplied in UTC; their presence does not mean they are visible from the visitor's location. The user's device-local date determines the Today button only; it does not recalculate the source calendar.
 
-## Daily elemental pairs: Tibastro / Phugpa
+## Daily elemental pairs
 
-Zangli does **not** publish the daily weekday–lunar-mansion elemental pair. Those factual pairs are separately sourced from **Tibastro, Karma Deleg Tondrup**, using the public Phugpa XML year calendar:
+Vajrakula computes each civil day independently in scripts/phugpa.py using
+[Svante Janson, Tibetan Calendar Mathematics](https://arxiv.org/abs/1401.6285),
+sections 7 and 10. Exact rational arithmetic from epoch E1987 gives the end
+of the first lunar day spanning dawn. Subtract elapsed days in mansion units
+before taking the integer sector modulo 27, including on repeated days.
+This is distinct from the 28 reference stars at midnight.
 
-- https://tibastro.be/calendar/YearCalendarXML/2025
-- https://tibastro.be/calendar/YearCalendarXML/2026
-- https://tibastro.be/calendar/YearCalendarXML/2027
-- Public year-selection/export UI: https://tibastro.be/Calendar/YearCalendarXML?yearId=0
+The weekday and mansion elements are traditional correspondences. See
+[Study Buddhism, Tibetan-English Glossary](https://studybuddhism.com/en/advanced-studies/history-culture/tibetan-astrology/tibetan-english-glossary-of-astrology-terms)
+and Michael Erlewine, Tibetan Astrology, p. 497. For variant entries we use
+fire for sa ga (glossary) and water for khrums smad (Erlewine).
+No external almanac export supplies these values.
 
-The year selector generates an export via `POST /calendar/NewXML` with `year` and `tradition=1`, then opens `/calendar/YearCalendarXML/{year}`. See `scripts/import-calendars.py` for a reproducible importer. Because these are Tibetan years, the 2025 export supplies early civil 2026, and the 2026 export supplies early civil 2027.
-
-Only factual astronomical/calendar fields are extracted: `DayDate`, `CombWeekday`, `CombLunarMansion`, lunar mansion name, and the source's lunar month/day. Omitted days (`DayType=O`, `DayDate=0`) are excluded. Both occurrences of repeated days retain their **own** civil-date elemental pair. No interpretive predictions or source prose have been copied. Zangli's license applies to the Zangli date/observance data; it is not represented as a license for Tibastro's site.
-
-Pair order is **weekday element, then lunar-mansion element**. This is not the five-element animal-year cycle. Colors/symbols are an original navigation convention: earth/yellow/square, water/cyan/waves, fire/red/triangle, wind/green/diamond. Four gate colors are architectural wayfinding only.
-
-## Cross-check and intercalary convention
-
-There are **730 civil dates**, each with a Zangli date and a Tibastro elemental pair. The importer checks every row's Gregorian weekday element and compares lunar day and absolute month numbers across sources. All 730 align on those two numbers.
-
-**59 dates in 2027 differ in intercalary-month designation** (March 9–May 6). Tibastro labels the first second month as inserted; Zangli labels the later second month as leap. We do not erase that disagreement: the displayed date/observances follow Zangli, the elements are joined by exact civil date, and each affected daily reading shows a source-convention note. Both source lunar representations remain in the JSON.
+For March 9 through May 6, 2027, Zangli marks the second occurrence of
+month two as leap. We keep this label and flag the difference from the
+first-occurrence convention. The generator checks all 730 lunar day numbers.
 
 ## Refresh and validate
 
 ```sh
 python3 scripts/import-calendars.py --fetch
+node scripts/watch.mjs
 npm test
 npm run test:e2e
 npm run build
 ```
 
-The importer refuses wrong years, duplicate civil dates, missing dates, unsupported elements, weekday mismatches and lunar day/month mismatches. Source hashes are recorded in each yearly JSON. Native-speaker review of religious terminology remains advisable; translations are editorial.
+The importer refuses wrong years, duplicate civil dates, missing dates, and lunar day mismatches. Source hashes are recorded in each yearly JSON. Native-speaker review of religious terminology remains advisable; translations are editorial.
 
 The earlier requested Drukpa app is not the data source. The user subsequently supplied Zangli as the usable reference; the site names its actual sources throughout.
 

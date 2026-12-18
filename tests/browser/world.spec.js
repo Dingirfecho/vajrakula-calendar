@@ -18,7 +18,7 @@ test('all months and all six languages, sharing and persistence',async({page})=>
 test('touch movement, look, responsive dialogs and no horizontal overflow',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();await start(page);await expect(page.locator('#touchControls')).toBeVisible();
  const initial=await page.evaluate(()=>window.vajrakulaState.position.z);const up=page.locator('[data-move=forward]');await up.dispatchEvent('pointerdown',{pointerId:1,pointerType:'touch',bubbles:true});await page.waitForTimeout(500);await up.dispatchEvent('pointerup',{pointerId:1,pointerType:'touch',bubbles:true});await expect.poll(()=>page.evaluate(()=>window.vajrakulaState.position.z)).toBeLessThan(initial);
- await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-20"]').click();await page.locator('#touchRead').click();await expect(page.locator('#readingDialog')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await context.close();
+ await page.locator('#mapButton').click();await page.locator('[data-date="2026-12-20"]').click();await expect(page.locator('#readPrompt')).toBeHidden();await page.locator('#touchRead').click();await expect(page.locator('#readingDialog')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await context.close();
 });
 test('WebGL failure preserves accessible date navigation',async({browser})=>{
  const context=await browser.newContext();await context.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return String(type).startsWith('webgl')?null:original.call(this,type,...args);};});const page=await context.newPage();await page.goto('/?lang=en');await expect(page.locator('#errorBanner')).toBeVisible();await page.locator('#mapButton').click();await page.locator('#days button').first().click();await expect(page.locator('#readingDialog')).toBeVisible();await context.close();
@@ -28,7 +28,7 @@ test('2027 daily readings expose source attribution, leap-month conventions and 
  await start(page);await page.locator('#mapButton').click();await page.selectOption('#yearSelect','2027');
  await page.locator('#monthChoices button').nth(3).click();await page.locator('[data-date="2027-04-07"]').click();await page.keyboard.press('KeyE');
  await expect(page.locator('#lunarReading')).toContainText('Mes intercalar');await expect(page.locator('#elementReading')).toHaveText('Agua · Agua');await expect(page.locator('#conventionNote')).toBeVisible();
- await expect(page.locator('#readingSourceLink')).toHaveAttribute('href','https://zangli.org/en/date/2027-04-07');await expect(page.locator('#elementSourceLink')).toHaveAttribute('href',/tibastro/);
+ await expect(page.locator('#readingSourceLink')).toHaveAttribute('href','https://zangli.org/en/date/2027-04-07');await expect(page.locator('#elementSourceLink')).toHaveAttribute('href',/arxiv/);
  await page.keyboard.press('Escape');await page.locator('#mapButton').click();await page.locator('#dateInput').fill('2027-06-13');await page.locator('#travelForm button').click();await page.keyboard.press('KeyE');await expect(page.locator('#observanceReading')).toContainText('Guru Rinpoche');await expect(page.locator('#observanceReading')).toContainText('Adelantado');
 });
 
