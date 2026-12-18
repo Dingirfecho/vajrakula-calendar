@@ -10,9 +10,14 @@ for(const l of Object.keys(messages))Object.assign(messages[l],readingMessages[l
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const storage={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
-let lang=[params.get('lang'),storage.get('vajrakula-language'),navigator.language.split('-')[0],'en'].find(l=>Object.hasOwn(messages,l));
+const systemLanguage=()=>[...(navigator.languages||[]),navigator.language,'en'].map(code=>code.toLowerCase().split('-')[0]).find(l=>Object.hasOwn(messages,l));
+const explicit=[params.get('lang'),storage.get('vajrakula-language')].find(l=>Object.hasOwn(messages,l));
+let automatic=!explicit,lang=explicit||systemLanguage();
+const autoOption=new Option('◎ Auto','auto');
+$('language').prepend(autoOption);
+window.addEventListener('languagechange',()=>{if(automatic){lang=systemLanguage();renderLanguage();}});
 const localToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-let selected=validDate(params.get('date'))?params.get('date'):'2027-01-01';
+let selected=validDate(params.get('date'))?params.get('date'):(validDate(localToday())?localToday():'2027-01-01');
 let year=Number(selected.slice(0,4)),month=Number(selected.slice(5,7))-1,atlasYear=year,atlasMonth=month;
 const drone=new Drone();
 let skyCache;
@@ -24,7 +29,7 @@ const monthName=m=>fmt(`2027-${String(m+1).padStart(2,'0')}-01`,{month:'long'});
 const t=()=>messages[lang];
 const iso=(y,m,d=1)=>`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 const elementName=e=>elementNames[lang][ELEMENTS.indexOf(e)];
-function syncURL(){const url=new URL(location.href);url.searchParams.set('lang',lang);url.searchParams.set('date',selected);url.searchParams.delete('event');history.replaceState(null,'',url);}
+function syncURL(){const url=new URL(location.href);if(automatic)url.searchParams.delete('lang');else url.searchParams.set('lang',lang);url.searchParams.set('date',selected);url.searchParams.delete('event');history.replaceState(null,'',url);}
 function markVisited(date){visited.add(date);storage.set('vajrakula-visited',JSON.stringify([...visited]));$('visitedCount').textContent=`${visited.size} / 730 ${t().visited}`;}
 function onRoom(value){room=value;$('readPrompt').hidden=!room||!entered;if(room){selected=room.date;markVisited(selected);syncURL();}$('roomNumber').textContent=room?String(room.day).padStart(2,'0'):'';renderHUD();}
 function renderHUD(){
@@ -36,7 +41,7 @@ function renderHUD(){
  const data=readings.get(selected);document.querySelectorAll('[data-status]').forEach(el=>el.textContent=data?data.elements.map(elementName).join(' · '):loadFailed?t().pendingDetail:t().pending);
 }
 function renderLanguage(){
- document.documentElement.lang=lang;$('language').value=lang;
+ document.documentElement.lang=lang;autoOption.textContent='◎ Auto · '+$('language').querySelector('[value="'+lang+'"]').textContent;$('language').value=automatic?'auto':lang;
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t()[el.dataset.i18n]);
  document.querySelectorAll('[data-close]').forEach(el=>el.ariaLabel=t().close);
  $('musicButton').textContent=drone.playing?t().mute:t().music;
@@ -89,7 +94,7 @@ function renderReading(){
  $('eclipseReading').textContent=data?.eclipse?`${eclipseNames[lang][data.eclipse.kind]} · ${t().eclipseNote} ${data.eclipse.maximumUTC.replace('T',' ').replace('Z','')}`:'';
  $('conventionNote').hidden=!data?.intercalaryConventionDiffers;$('conventionNote').textContent=t().convention;
  $('readingSourceLink').href=data?.source.url||`https://zangli.org/en/${year}/`;$('readingSourceLink').textContent='Zangli · CC BY 4.0 ↗';
- $('elementSourceLink').href=data?.elementSource.url||'https://tibastro.be';$('elementSourceLink').textContent=t().elementSource+' · Tibastro ↗';
+ $('elementSourceLink').href=data?.elementSource.url||'https://arxiv.org/abs/1401.6285';$('elementSourceLink').textContent=t().elementSource+' · Vajrakula ↗';
 }
 function renderSky(){
  if(!skyCache||skyCache.date!==selected){skyCache=skyForDate(selected);world?.setSky(skyCache);}
@@ -116,7 +121,7 @@ function start(){entered=true;$('welcome').hidden=true;for(const id of ['dateHud
 function travel(date){if(!validDate(date))return;selected=date;year=Number(date.slice(0,4));month=Number(date.slice(5,7))-1;atlasYear=year;atlasMonth=month;document.querySelectorAll('dialog[open]').forEach(d=>d.close());start();world?.teleport(date);syncURL();renderHUD();renderAtlas();if(!world)openReading();}
 function openReading(){renderReading();openDialog('readingDialog');}
 function changeMonth(delta){const d=new Date(year,month+delta,1);if(!YEARS.includes(d.getFullYear()))return;year=d.getFullYear();month=d.getMonth();selected=iso(year,month);atlasYear=year;atlasMonth=month;world?.build(month,year);renderHUD();syncURL();}
-$('enter').onclick=start;$('language').onchange=e=>{lang=e.target.value;storage.set('vajrakula-language',lang);renderLanguage();};
+$('enter').onclick=start;$('language').onchange=e=>{automatic=e.target.value==='auto';lang=automatic?systemLanguage():e.target.value;storage.set('vajrakula-language',automatic?'':lang);renderLanguage();};
 for(const id of ['mapButton','miniMapButton'])$(id).onclick=()=>{atlasYear=year;atlasMonth=month;renderAtlas();openDialog('atlas');};
 for(const id of ['helpButton','sourceButton'])$(id).onclick=()=>openDialog('helpDialog');
 for(const id of ['readPrompt','touchRead'])$(id).onclick=openReading;
@@ -133,7 +138,7 @@ const heldMoves=new Set();const updateTouch=()=>{if(world)world.touch={forward:(
 for(const b of document.querySelectorAll('[data-move]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);heldMoves.add(b.dataset.move);updateTouch();});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{heldMoves.delete(b.dataset.move);updateTouch();});}
 function webglError(){$('errorBanner').textContent=t().unsupported;$('errorBanner').hidden=false;}
 renderLanguage();
-try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError});world.build(month,year);world.setSky(skyCache);}catch(error){console.error('WebGL initialization failed',error);webglError();}
+try{world=new MandalaWorld($('world'),{onRoom,onPosition:p=>{position=p;drawMap($('minimap'),year,month,true);},onGate:changeMonth,onError:webglError,onRestored:()=>{$("errorBanner").hidden=true;resume();}});world.build(month,year);world.setSky(skyCache);}catch(error){console.error('WebGL initialization failed',error);webglError();}
 Promise.all(YEARS.map(async y=>{const r=await fetch(`${import.meta.env.BASE_URL}data/calendar-${y}.json`);if(!r.ok)throw new Error('Dataset unavailable');return validateReadings(await r.json());})).then(maps=>{
  readings=new Map(maps.flatMap(m=>[...m]));world?.setReadings(readings);renderHUD();renderAtlas();renderReading();
 }).catch(error=>{loadFailed=true;renderHUD();console.warn('Daily data unavailable:',error.message);});

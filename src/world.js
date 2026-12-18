@@ -7,7 +7,7 @@ const C={black:0x000000,blue:0x0000aa,green:0x00aa00,cyan:0x00aaaa,red:0xaa0000,
 const SIDE=[C.azure,C.rose,C.gold,C.lime];
 const boxGeometry=new THREE.BoxGeometry(1,1,1);
 export class MandalaWorld {
- constructor(canvas,{onRoom,onPosition,onGate,onError}){
+ constructor(canvas,{onRoom,onPosition,onGate,onError,onRestored}){
   this.canvas=canvas;this.onRoom=onRoom;this.onPosition=onPosition;this.onGate=onGate;
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
   this.renderer.setPixelRatio(1);this.renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
@@ -22,7 +22,10 @@ export class MandalaWorld {
 void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));float d=mod(floor(gl_FragCoord.x)+2.*floor(gl_FragCoord.y),4.)/4.-.375;c+=d*.08;float best=100.;vec3 chosen=vec3(0.);for(int i=0;i<16;i++){vec3 p=pow(palette[i],vec3(1./2.2));float dist=dot(c-p,c-p);if(dist<best){best=dist;chosen=p;}}gl_FragColor=vec4(chosen,1.);}`});
   this.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.postMaterial));
   this.listen();this.resize();this.build(11);this.last=performance.now();this.frame=0;this.animate=this.animate.bind(this);this.raf=requestAnimationFrame(this.animate);
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.pause();onError();});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;this.drag=null;this.pause();onError();});
+  canvas.addEventListener("webglcontextrestored",()=>{
+   this.contextLost=false;this.resize();this.afterRestore=onRestored;
+  });
  }
  material(color,unlit=false){const key=`${color}-${unlit}`;if(!this.materials.has(key))this.materials.set(key,unlit?new THREE.MeshBasicMaterial({color}):new THREE.MeshLambertMaterial({color,flatShading:true}));return this.materials.get(key);}
  box(group,x,y,z,w,h,d,color,solid=false){const mesh=new THREE.Mesh(boxGeometry,this.material(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);group.add(mesh);if(solid){group.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(mesh);this.colliders.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z});}return mesh;}
@@ -110,7 +113,7 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
   document.addEventListener('mousemove',e=>{if(document.pointerLockElement===this.canvas&&this.active){this.yaw-=e.movementX*.0025;this.pitch=Math.max(-1,Math.min(1,this.pitch-e.movementY*.0025));}});
  }
  animate(now){
-  this.raf=requestAnimationFrame(this.animate);const dt=Math.min((now-this.last)/1000,.05);this.last=now;if(document.hidden)return;
+  this.raf=requestAnimationFrame(this.animate);const dt=Math.min((now-this.last)/1000,.05);this.last=now;if(document.hidden||this.contextLost)return;
   if(this.active){
    const k=this.keys;let forward=(k.has('KeyW')||k.has('ArrowUp')?1:0)-(k.has('KeyS')||k.has('ArrowDown')?1:0)+this.touch.forward;
    let strafe=(k.has('KeyD')||k.has('ArrowRight')?1:0)-(k.has('KeyA')||k.has('ArrowLeft')?1:0)+this.touch.strafe;
@@ -128,5 +131,8 @@ void main(){vec3 c=texture2D(image,vUv).rgb;c=pow(max(c,vec3(0.)),vec3(1./2.2));
   if(this.jewel&&!matchMedia('(prefers-reduced-motion: reduce)').matches)this.jewel.rotation.y=now*.00015;
   if(this.frame++%6===0)this.onPosition({x:this.camera.position.x,z:this.camera.position.z,yaw:this.yaw});
   this.renderer.setRenderTarget(this.target);this.renderer.render(this.scene,this.camera);this.renderer.setRenderTarget(null);this.renderer.render(this.postScene,this.postCamera);
+  if(this.afterRestore&&!this.renderer.getContext().isContextLost()){
+   const notify=this.afterRestore;this.afterRestore=null;notify();
+  }
  }
 }

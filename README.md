@@ -12,7 +12,7 @@ Walk inside a first-person 3D mandala in your browser. Four monumental gates, a 
 
 ## Sources
 
-Dates/observances: **[zangli.org](https://zangli.org/en/2027/), CC BY 4.0**, adapted and translated. Daily elemental pairs: **[Tibastro, Phugpa XML calendar](https://tibastro.be/Calendar/YearCalendarXML?yearId=0)**, joined by civil date. Zangli does not supply those elemental pairs. The two sources differ in intercalary-month designation in part of 2027; affected dates show that distinction. This is an independent calendar, not an official Drukpa application. See [source details, license and validation](docs/SOURCES.md).
+Dates/observances: **[zangli.org](https://zangli.org/en/2027/), CC BY 4.0**, adapted and translated. Daily elemental pairs are calculated locally using Phugpa arithmetic. Zangli does not supply those elemental pairs. The two sources differ in intercalary-month designation in part of 2027; affected dates show that distinction. This is an independent calendar, not an official Drukpa application. See [source details, license and validation](docs/SOURCES.md).
 
 ## Run
 
